@@ -1,112 +1,91 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
-  <img src="docs/img/hero-light.svg" width="100%" alt="A shout nobody answers. A computer sends the command red, number 41, as a wave of 26 rings. The wave passes over a bulb and goes on. The bulb turns red and never replies. Then blue, number 42, and green, number 43.">
-</picture>
+# ble-bulb
 
-# ble-bulb: a bulb that never accepts a connection
-
-My Bluetooth bulb (Tuya tBeacon) can't be connected to. It listens to what is broadcast around it and
-obeys the frames it recognises. `bulbctl` learns those frames from the bulb's own app, then sends
-them from a computer's radio, without the app and without the cloud.
-
-<sub>In the picture, each burst is one frame of a made-up example: 26 rings for 26 bytes, the thicker the
-ring, the larger the byte.</sub>
-
-## The hard part: the same bytes, three radios
-
-A frame is disguised as a list of 13 service UUIDs, the numbers a device normally uses to announce what it
-can do. For most software the order of that list means nothing. Here the order is the message.
+A Bluetooth colour bulb that you command from a computer, without its phone app or the cloud. The bulb (a Tuya tBeacon)
+accepts no connection. It only listens to short radio broadcasts, so the computer broadcasts the right 26 bytes.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/radios-dark.svg">
-  <img src="docs/img/radios-light.svg" width="100%" alt="The 13 UUIDs given to three systems, and what goes on the air. Windows: sorted, one lost, one of its own added. macOS: in order, the bulb obeyed. Android phone: in order, the bulb obeyed.">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/device-dark-still.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/device-light-still.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/device-dark.webp">
+  <img src="docs/img/device-light.webp" width="100%" alt="3D animation. On a desk, a laptop and a lamp with a colour bulb. The laptop runs bulbctl send red, radio rings leave it, and when they reach the lamp the bulb lights the wall, the desk, a plant and a mug in red. The same happens with blue, then green. A panel shows the 26 bytes of each broadcast, numbered 41, 42 and 43.">
 </picture>
 
-<sub>Drawn with the made-up frame. The behaviour comes from my notes of 12 October 2026. They say Windows
-lost one UUID, not which one: here it is the last.</sub>
+<sub>An illustration with made-up bytes that no real bulb understands. My original tool did this with my bulb on 12 October
+2026; the shorter version in this repository hasn't been tried on it yet.</sub>
 
-- **Windows** refuses to broadcast a raw list. Asked to announce 13 services instead, it sorted them,
-  dropped one and added its own `180a`. The frame was gone.
-- **macOS** accepts a list of UUIDs and keeps its order. So the Mac's own radio is enough.
-- **An Android phone**, with a small relay app, sent the frame intact too. It was the first way that worked.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/stack-dark.svg">
+  <img src="docs/img/stack-light.svg" width="100%" alt="Main tools: Bluetooth LE, Python, macOS, Linux, Android">
+</picture>
 
-## What ran on the real bulb, and what did not
+## How it works
 
-| Where | What |
-|---|---|
-| **On the bulb**, 12 October 2026, with my original tool | 45 commands learned from the app, sent again from the Mac, and checked by the colour of the room in a phone camera. For red, blue, green the camera read hues of 3, 252 and 145 degrees |
-| **On the air**, same day | a phone listening to the Mac received the 26 bytes, complete and in order |
-| **This repository** | a shorter version of that tool, rewritten to be read. Its tests use simulated radios. It has not been tried on the bulb yet |
-| **The Linux sender** | tested against a simulated controller only. Nothing in my notes shows a bulb obeying it |
+When you press a button in the bulb's app, the phone broadcasts a frame for a moment and the bulb obeys if it recognises
+it. `bulbctl learn` listens while you press, and keeps the frame. `bulbctl send` broadcasts it again later.
 
-**Stack:** Python · CoreBluetooth through PyObjC · HCI sockets on Linux · [`bleak`](https://github.com/hbldh/bleak)
-to listen · `pytest` on GitHub Actions, Linux and macOS
-
-## Anatomy of a frame
+A plain copy wouldn't work, because each frame carries a number and the bulb ignores any number that isn't above the last
+one it accepted. So two things change at every send: the number, and the check byte at the end.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/frame-dark.svg">
   <img src="docs/img/frame-light.svg" width="100%" alt="The 26 bytes of a made-up frame: header, from, to, number, type, check, 16 encrypted bytes, check. Each pair of bytes, swapped, is one service UUID. From one send to the next, only the number and the last check can change.">
 </picture>
 
-- **The command is encrypted, and stays encrypted.** A given command always has the same 16 bytes, so they
-  are repeated as they were heard.
-- **The number must go up.** The bulb ignores a frame whose number is not above the last one it accepted.
-- **The check can be corrected without the key.** It is a CRC-8, which is linear: change the number, and the
-  CRC of the difference says how to change the check. That is [`with_number`](bulbctl/frame.py), six lines.
+The command itself is encrypted, and I never decrypt it. "Red" always gives the same 16 bytes, so they can be repeated as
+they were heard. The last byte is a CRC-8, which can be corrected from the difference between the old number and the new
+one. That's [`with_number`](bulbctl/frame.py), a few lines of XOR.
 
-Flags (3 bytes), a length, a type and the 26 bytes make 31: exactly what a classic advertisement can hold.
+## Getting the bytes on the air
+
+The frame travels disguised as a list of 13 service UUIDs, the numbers a device normally uses to announce what it can do.
+Most software doesn't care about the order of that list. Here a different order is a different message, and that is where
+Windows failed: it sorted the list, dropped one UUID and added its own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/radios-dark.svg">
+  <img src="docs/img/radios-light.svg" width="100%" alt="The 13 UUIDs given to three systems, and what goes on the air. Windows: sorted, one lost, one of its own added. macOS: in order, the bulb obeyed. Android phone: in order, the bulb obeyed.">
+</picture>
+
+<sub>From my notes of 12 October 2026, drawn with the made-up frame. They don't say which UUID Windows lost; here it is the last.</sub>
+
+An Android phone with a small relay app was the first sender that worked. macOS keeps the order too, so the Mac's own
+radio is enough.
 
 ## Try it
 
-No bulb needed: the example frames are made up, and `--dry-run` sends nothing.
+No bulb needed: the example file is made up, and `--dry-run` prints the bytes without sending them.
 
-```console
-$ pip install -e ".[test]"
-$ bulbctl --file examples/made_up.json send red --dry-run
-number  41
-frame   0b c0 de 00 01 00 29 05 f7 6a cf a4 c2 ca 7d 13 aa 9d 10 60 89 03 59 04 a3 81
-uuids   c00b 00de 0001 0529 6af7 a4cf cac2 137d 9daa 6010 0389 0459 81a3
-advert  02 01 01 1b 03 0b c0 de 00 01 00 29 05 f7 6a cf a4 c2 ca 7d 13 aa 9d 10 60 89 03 59 04 a3 81
-$ pytest
+```sh
+pip install -e ".[test]"
+bulbctl --file examples/made_up.json send red --dry-run
+pytest
 ```
 
-With a bulb of this kind that is yours, already paired with its app:
+With your own bulb, already paired with its app, on a Mac:
 
-```bash
-bulbctl learn red      # asks you to press red in your app, twice
+```sh
+bulbctl learn red      # asks you to press red in the app, then another command, then red again
 bulbctl send red
 ```
 
-Learn every command you want before the first `send`. After it, the bulb expects higher numbers than the
-app's, and ignores the app until a factory reset.
+Learn every command before the first `send`. After that the bulb expects higher numbers than the app's, and
+ignores the app until a factory reset.
 
-## Code
+## What I tested
 
-| Path | Role |
-|---|---|
-| `bulbctl/frame.py` | the frame: fields, check, new number, UUIDs. No Bluetooth |
-| `bulbctl/store.py` | the learned commands and the next number, which never goes back |
-| `bulbctl/learn.py` | listens, and keeps a frame only if it answers your presses |
-| `bulbctl/mac.py` | sends with CoreBluetooth |
-| `bulbctl/linux.py` | sends with raw HCI commands |
-| `examples/` | made-up frames, and the script that makes them |
-| `docs/img/draw.py` | draws the three pictures from the example frames |
+With the original tool, I sent 45 learned commands from the Mac to my bulb and checked each colour with a phone camera. The
+camera's automatic exposure hid the brightness, so only the hue was checked. A phone listening to the Mac also
+received the 26 bytes complete and in order. It missed one of the sends, and I don't know why.
 
-## Limits
+The code here is a shorter rewrite, tested with simulated radios. The [Linux sender](bulbctl/linux.py) has only talked to a
+simulated controller. The Android relay and the camera check aren't included. I have tried a single bulb, and another
+model may use a different constant in its check. The bulb never replies, so the program can't tell you whether it obeyed.
 
-- **This protocol does not stop a replay.** The number is not protected by the encryption, so a frame that
-  was heard once can be sent again with a higher number. Don't let such a bulb control anything that matters.
-- **For your own bulb only.** `learn` shows no frame from elsewhere, keeps one only after two of your presses,
-  and then stays on that network. That avoids mistakes; it is not a lock. `learned.json` is ignored by git:
-  whoever has it can command your bulb.
-- The bulb never replies, so the program can't know whether it obeyed.
-- The camera's automatic exposure hid the brightness, so the dimmer versions of a colour were checked for hue
-  only.
-- One of the Mac's sends on 12 October was not seen by the listening phone. I don't know why.
-- Tested with one bulb. The constant `8f` in the check was the same before and after a new pairing; another
-  model may use another one.
-- Left out: the Android relay app and the camera check, which are tied to my phone, and an ESP32 sender that
-  never ran on a board.
+## Only for your own bulb
 
-Personal project, on my own hardware, not affiliated with Tuya. MIT licence.
+This protocol allows replay: the number isn't protected by the encryption, so anyone in range who records a frame can send
+it again with a higher number. Don't let a bulb like this control anything that matters. `learn` waits for your own presses
+and never shows other people's frames, which avoids mistakes but isn't a lock. Keep `learned.json` private too (git
+ignores it): whoever has it can command your bulb.
+
+A personal project, not affiliated with Tuya. MIT licence.

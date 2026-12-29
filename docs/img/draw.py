@@ -1,28 +1,27 @@
-"""Draw the three pictures of the README, dark and light.
+"""Draw the two diagrams of the README, dark and light.
 
     python docs/img/draw.py        (Python only, nothing to install)
 
-Every byte, UUID and ring comes from examples/make_examples.py through bulbctl/frame.py.
+Every byte and UUID comes from examples/make_examples.py through bulbctl/frame.py.
 """
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-sys.path += [str(HERE), str(HERE.parents[1]), str(HERE.parents[1] / "examples")]
+sys.path += [str(HERE.parents[1]), str(HERE.parents[1] / "examples")]
 
-from letters import ANSWERS, SHOUT  # noqa: E402
 from make_examples import made_up  # noqa: E402
 
 from bulbctl import frame as fr  # noqa: E402
 
 THEMES = {
     "dark": dict(bg="#0B0D0E", panel="#121516", line="#262B2D", ink="#ECEAE4", muted="#8A9294",
-                 signal="#FF6A3D", second="#7FB2C4", red="#F2323C", blue="#3E74FF", green="#2FBF6B", glow=".34"),
+                 signal="#FF6A3D", second="#7FB2C4"),
     "light": dict(bg="#F6F4EE", panel="#FFFFFF", line="#D9D5CA", ink="#15181A", muted="#666D70",
-                  signal="#D9480F", second="#2F6F86", red="#F2323C", blue="#3E74FF", green="#2FBF6B", glow=".30"),
+                  signal="#D9480F", second="#2F6F86"),
 }
 SENDS = [("red", 41), ("blue", 42), ("green", 43)]
-LOOP = "12s linear -1.3s infinite"                     # starts with the first wave already on its way
+LOOP = "12s linear -1.3s infinite"
 FONT = "text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:22px;white-space:pre}"
 STILL = "@media(prefers-reduced-motion:reduce){*{animation:none!important}}"
 
@@ -50,58 +49,6 @@ def turns(name, start, fade=1.0):
     b -= 100                                            # this one goes over the end of the loop
     return (f"@keyframes {name}{{0%,{n(b)}%{{opacity:1}}{n(b + fade)}%,{n(a)}%{{opacity:0}}"
             f"{n(a + fade)}%,to{{opacity:1}}}}")
-
-
-def hero(c):
-    """One frame = one burst of 26 rings, one per byte. The bulb changes when the last ring has passed."""
-    ox, oy, bx, by = 172, 414, 990, 392
-    far, travel, gap = 1250, 3.4, 9                     # last radius, seconds to reach it, space between rings
-    css = (f"@keyframes ring{{0%{{transform:scale(.02);opacity:0}}1.5%{{opacity:1}}"
-           f"{n(travel / 12 * 100)}%{{transform:scale(1);opacity:.3}}"
-           f"{n(travel / 12 * 100 + .1)}%,to{{transform:scale(1);opacity:0}}}}"
-           ".r circle{fill:none;animation:ring 12s linear infinite}")
-    rings = ""
-    for burst, (name, number) in enumerate(SENDS):
-        for i, byte in enumerate(made_up(name, number)):
-            delay = burst * 4 + i * gap / far * travel - 13.3
-            rest = f"transform:scale({n((700 - i * gap) / far)})" if burst == 0 else "opacity:0;transform:scale(1)"
-            rings += (f'<circle r="{far}" stroke-width="{n(2.6 + byte / 255 * 7)}" '
-                      f'style="{rest};animation-delay:{n(delay)}s"/>')
-    body = (f'<defs><linearGradient id="f" x2="0" y2="1"><stop offset=".385" stop-color="#fff" stop-opacity="0"/>'
-            f'<stop offset=".50" stop-color="#fff"/><stop offset=".76" stop-color="#fff"/>'
-            f'<stop offset=".845" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-            f'<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="640">'
-            f'<rect width="1200" height="640" fill="url(#f)"/></mask>')
-    for name, _ in SENDS:
-        body += (f'<radialGradient id="{name}"><stop offset=".2" stop-color="{c[name]}" stop-opacity="{c["glow"]}"/>'
-                 f'<stop offset="1" stop-color="{c[name]}" stop-opacity="0"/></radialGradient>')
-    body += "</defs>"
-    hit = (bx - ox) / far * travel + 25 * gap / far * travel
-    glass = "M-30 62C-30 40 -66 24 -66 -14A66 66 0 1 1 66 -14C66 24 30 40 30 62Z"
-    lights, labels = "", ""
-    for i, (name, number) in enumerate(SENDS):
-        css += turns(f"l{i}", (i * 4 + hit) % 12, 3) + turns(f"s{i}", i * 4)
-        off = "" if i == 0 else "opacity:0;"
-        lights += (f'<g style="{off}animation:l{i} {LOOP}"><circle r="215" fill="url(#{name})"/>'
-                   f'<path d="{glass}" fill="{c[name]}"/></g>')
-        labels += (f'<g style="{off}animation:s{i} {LOOP}">'
-                   + text(52, 562, f"send {name}", c["signal"]) + text(52, 594, f"number {number}", c["muted"]) + "</g>")
-    body += (f'<path transform="translate(52 126)" fill="{c["ink"]}" d="{SHOUT}"/>'
-             f'<path transform="translate(52 222)" fill="{c["ink"]}" d="{ANSWERS}"/>'
-             f'<g mask="url(#m)"><g class="r" transform="translate({ox} {oy})" stroke="{c["signal"]}">{rings}</g></g>'
-             # the computer
-             f'<g transform="translate({ox} {oy})" stroke="{c["ink"]}" stroke-width="3" stroke-linejoin="round" '
-             f'stroke-linecap="round" fill="{c["bg"]}"><rect x="-78" y="-54" width="156" height="104" rx="9"/>'
-             f'<path d="M-104 66H104L92 50H-92Z"/><circle r="8" fill="{c["signal"]}" stroke="none"/></g>'
-             # the bulb
-             f'<g transform="translate({bx} {by})"><path d="{glass}" fill="{c["panel"]}"/>{lights}'
-             f'<g fill="none" stroke="{c["ink"]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'
-             f'<path d="{glass}"/><path d="M-26 78H26M-26 92H26M-14 106H14"/></g></g>'
-             + labels + text(600, 562, "26 bytes, for anyone in range", c["muted"], 'text-anchor="middle"')
-             + text(600, 594, "no connection, no reply", c["muted"], 'text-anchor="middle"')
-             + text(bx, 562, "the bulb", c["muted"], 'text-anchor="middle"'))
-    return svg(640, "A shout nobody answers. A computer broadcasts a frame, the wave passes over a bulb, "
-                    "and the bulb changes colour without ever replying.", css, body, c)
 
 
 FIELDS = [(0, 1, "head", "ink"), (1, 3, "from", "ink"), (3, 5, "to", "ink"), (5, 7, "number", "signal"),
@@ -208,5 +155,5 @@ def radios(c):
 
 if __name__ == "__main__":
     for theme, colours in THEMES.items():
-        for name, draw in (("hero", hero), ("frame", anatomy), ("radios", radios)):
+        for name, draw in (("frame", anatomy), ("radios", radios)):
             (HERE / f"{name}-{theme}.svg").write_text(draw(colours))
