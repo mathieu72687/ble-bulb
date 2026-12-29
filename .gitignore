@@ -1,0 +1,14 @@
+# what the listener learned from your own bulb: never publish it
+learned.json
+*.tmp
+captures/
+*.log
+
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+.DS_Store
+.env*

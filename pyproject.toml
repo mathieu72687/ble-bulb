@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bulbctl"
+version = "0.1.0"
+description = "Command a Bluetooth bulb that never accepts a connection, by broadcasting frames learned from its own app."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "bleak>=1.0",
+    "pyobjc-framework-CoreBluetooth>=10; sys_platform == 'darwin'",
+    "pyobjc-framework-libdispatch>=10; sys_platform == 'darwin'",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+bulbctl = "bulbctl.__main__:main"
+
+[tool.setuptools]
+packages = ["bulbctl"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

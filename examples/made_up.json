@@ -1,0 +1,12 @@
+{
+  "example": true,
+  "sn": 41,
+  "commands": {
+    "on": "0bc0de000100010538e31c0f84e86eee5c0675adf60bfccf9931",
+    "off": "0bc0de000100020581690cdbefff1a452b127d92c8c1a257aaa3",
+    "red": "0bc0de0001000305f76acfa4c2ca7d13aa9d106089035904a30e",
+    "green": "0bc0de000100040535dafa457f64ce631265094646dc2de8feda",
+    "blue": "0bc0de0001000505582d683b18f73a4d3b6af544596a98438940",
+    "warm_white": "0bc0de0001000605eb9933d0f9bb43c1d30f228093cfd67dd3bb"
+  }
+}
