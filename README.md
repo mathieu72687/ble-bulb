@@ -6,7 +6,9 @@ accepts no connection. It only listens to short radio broadcasts, so the compute
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/device-dark-still.webp">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/device-light-still.webp">
+  <source type="image/avif" media="(prefers-color-scheme: dark)" srcset="docs/img/device-dark.avif">
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/device-dark.webp">
+  <source type="image/avif" srcset="docs/img/device-light.avif">
   <img src="docs/img/device-light.webp" width="100%" alt="3D animation. On a desk, a laptop and a lamp with a colour bulb. The laptop runs bulbctl send red, radio rings leave it, and when they reach the lamp the bulb lights the wall, the desk, a plant and a mug in red. The same happens with blue, then green. A panel shows the 26 bytes of each broadcast, numbered 41, 42 and 43.">
 </picture>
 
